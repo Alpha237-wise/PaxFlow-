@@ -174,6 +174,22 @@ export interface LocalSyncMeta {
   updated_at: string;
 }
 
+// Incremental-sync marker (2026-12-18): "everything this user's <table> held
+// up to this server_updated_at has been pulled and applied". One row per
+// (user, table), id = "<userId>:<table>". Cursor values are the SERVER's
+// timestamps (never this device's clock), kept as the exact strings Postgres
+// returned so no precision is lost on the way back into a filter. Absent row =
+// never pulled = full (paginated) pull.
+export interface LocalSyncCursor {
+  id: string;
+  cursor: string;
+  // true once the overlap window just BEFORE this cursor has been re-read
+  // (see sync-pull.ts): from then on the exact cursor is enough, so an idle
+  // cycle doesn't keep re-downloading the last burst of changes.
+  settled?: boolean;
+  updated_at: string;
+}
+
 // Cached copy of a shared manifest reference photo/PDF — one row per paper
 // form, mirroring the Supabase manifest_template table's one-row-per-form
 // design: "current" is the 51-seat form (BIRD 1-8, key kept from before

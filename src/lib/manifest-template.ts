@@ -60,17 +60,13 @@ export async function getCachedManifestTemplate(layoutRef: SeatLayoutRef | null)
   return getDb().manifest_template.get(MANIFEST_TEMPLATES[layoutRef].localId);
 }
 
-async function pullOne(layoutRef: SeatLayoutRef): Promise<void> {
+async function pullOne(
+  layoutRef: SeatLayoutRef,
+  row: { storage_path: string; updated_at: string },
+): Promise<void> {
   const slot = MANIFEST_TEMPLATES[layoutRef];
   const db = getDb();
   const supabase = createClient();
-
-  const { data: row, error } = await supabase
-    .from("manifest_template")
-    .select("storage_path, updated_at")
-    .eq("id", slot.rowId)
-    .maybeSingle();
-  if (error || !row) return;
 
   const local = await db.manifest_template.get(slot.localId);
   if (
@@ -97,12 +93,28 @@ async function pullOne(layoutRef: SeatLayoutRef): Promise<void> {
 // Pulls each shared template into the local Dexie cache if the remote copy
 // is newer (or nothing is cached yet) — same "pull once, work offline
 // after" pattern as vessels/known_people (§16.7). Called from the sync
-// engine; also safe to call directly right after an upload. Each form is
-// pulled independently so one missing/failed form never blocks the other.
+// engine; also safe to call directly right after an upload. ONE query reads
+// every form's row (it used to be one request per form, every cycle); each
+// form is then downloaded independently so one missing/failed form never
+// blocks the other.
 export async function pullManifestTemplate(): Promise<void> {
+  let rows: { id: string; storage_path: string; updated_at: string }[] | null = null;
+  try {
+    const { data, error } = await createClient()
+      .from("manifest_template")
+      .select("id, storage_path, updated_at")
+      .in("id", SEAT_LAYOUT_REFS.map((ref) => MANIFEST_TEMPLATES[ref].rowId));
+    if (!error) rows = data;
+  } catch {
+    // Network unreachable.
+  }
+  if (!rows) return;
+
   for (const layoutRef of SEAT_LAYOUT_REFS) {
+    const row = rows.find((r) => r.id === MANIFEST_TEMPLATES[layoutRef].rowId);
+    if (!row) continue;
     try {
-      await pullOne(layoutRef);
+      await pullOne(layoutRef, row);
     } catch {
       // Network unreachable.
     }

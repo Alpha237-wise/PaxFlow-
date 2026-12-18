@@ -28,18 +28,33 @@ export default async function SuperAdminPage() {
     redirect("/");
   }
 
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, full_name, role")
-    .order("full_name");
+  // Paged for the same reason as the Supervision list: a plain select stops
+  // silently at 1,000 rows.
+  const profiles: { id: string; full_name: string | null; role: string }[] = [];
+  for (let from = 0; ; from += 500) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, role")
+      .order("full_name")
+      .order("id")
+      .range(from, from + 499);
+    if (error || !data) break;
+    profiles.push(...data);
+    if (data.length < 500) break;
+  }
 
   // Emails aren't stored on profiles — only auth.users has them, which
   // needs the service role to list (§16.5).
   const admin = createAdminClient();
-  const { data: authUsers } = await admin.auth.admin.listUsers();
-  const emailById = new Map(
-    (authUsers?.users ?? []).map((u) => [u.id, u.email ?? "—"]),
-  );
+  // listUsers() returns ONE page of 50 by default — past 50 accounts the
+  // remaining users silently showed "—" instead of their email. Walk every page.
+  const emailById = new Map<string, string>();
+  for (let page = 1; ; page++) {
+    const { data: authUsers } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    const users = authUsers?.users ?? [];
+    for (const u of users) emailById.set(u.id, u.email ?? "—");
+    if (users.length < 1000) break;
+  }
 
   const { data: vessels } = await supabase.from("vessels").select("*");
   const sortedVessels = (vessels ?? [])

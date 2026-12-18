@@ -26,10 +26,28 @@ export default async function AdminPage() {
   // crossings for admin/super_admin — no manual filter needed. This is a
   // supervisory screen, so it queries Supabase directly rather than the
   // local Dexie cache, which only ever holds the signed-in AB's own data.
-  const { data: crossings } = await supabase
-    .from("crossings")
-    .select("id, crossing_date, port_of_origin, destination, status, vessel_name_override, vessels(name), profiles(full_name)")
-    .order("crossing_date", { ascending: false });
+  //
+  // Paged: PostgREST silently caps a response at 1,000 rows (no error), and
+  // every AB's last 14 days can exceed that. A deterministic order (date, id)
+  // keeps the pages from overlapping or skipping.
+  const PAGE_SIZE = 500;
+  const crossings: NonNullable<
+    Awaited<ReturnType<typeof fetchCrossingsPage>>["data"]
+  > = [];
+  function fetchCrossingsPage(from: number) {
+    return supabase
+      .from("crossings")
+      .select("id, crossing_date, port_of_origin, destination, status, vessel_name_override, vessels(name), profiles(full_name)")
+      .order("crossing_date", { ascending: false })
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+  }
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await fetchCrossingsPage(from);
+    if (error || !data) break;
+    crossings.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
 
   return (
     <div className="flex flex-1 flex-col items-center bg-zinc-50 px-6 py-8 dark:bg-black">

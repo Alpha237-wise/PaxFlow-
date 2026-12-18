@@ -8,6 +8,7 @@ import type {
   LocalPendingDelete,
   LocalManifestTemplate,
   LocalSyncMeta,
+  LocalSyncCursor,
   LocalProfile,
 } from "./schema";
 
@@ -21,6 +22,7 @@ export class PaxFlowDB extends Dexie {
   manifest_template!: EntityTable<LocalManifestTemplate, "id">;
   sync_meta!: EntityTable<LocalSyncMeta, "id">;
   profiles!: EntityTable<LocalProfile, "id">;
+  sync_cursors!: EntityTable<LocalSyncCursor, "id">;
 
   constructor() {
     super("paxflow");
@@ -111,6 +113,22 @@ export class PaxFlowDB extends Dexie {
       manifest_template: "id",
       sync_meta: "id",
       profiles: "id",
+    });
+    // v7: adds sync_cursors — the per-user, per-table "pulled everything up to
+    // here" marker that lets a sync cycle download only what changed since the
+    // last successful pull instead of the whole history every time
+    // (2026-12-18, see sync.ts's incremental pulls). Purely additive.
+    this.version(7).stores({
+      vessels: "id, name",
+      crossings: "id, created_by, vessel_id, sync_status, expires_at",
+      passengers: "id, crossing_id, sync_status, &[crossing_id+seat_number]",
+      known_people: "id, owner_id, name, sync_status",
+      known_crew: "id, owner_id, role, sync_status",
+      pending_deletes: "id, table_name",
+      manifest_template: "id",
+      sync_meta: "id",
+      profiles: "id",
+      sync_cursors: "id",
     });
   }
 }

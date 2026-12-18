@@ -87,6 +87,7 @@ export type Database = {
           destination: string | null
           expires_at: string
           id: string
+          server_updated_at: string
           marine_hostess: string | null
           mechanic: string | null
           port_of_origin: string | null
@@ -107,6 +108,7 @@ export type Database = {
           destination?: string | null
           expires_at?: string
           id?: string
+          server_updated_at?: string
           marine_hostess?: string | null
           mechanic?: string | null
           port_of_origin?: string | null
@@ -127,6 +129,7 @@ export type Database = {
           destination?: string | null
           expires_at?: string
           id?: string
+          server_updated_at?: string
           marine_hostess?: string | null
           mechanic?: string | null
           port_of_origin?: string | null
@@ -159,6 +162,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          server_updated_at: string
           last_used_at: string
           name: string
           owner_id: string
@@ -167,6 +171,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          server_updated_at?: string
           last_used_at?: string
           name: string
           owner_id?: string
@@ -175,6 +180,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          server_updated_at?: string
           last_used_at?: string
           name?: string
           owner_id?: string
@@ -197,6 +203,7 @@ export type Database = {
           created_at: string
           department: string | null
           id: string
+          server_updated_at: string
           last_used_at: string
           name: string
           owner_id: string
@@ -207,6 +214,7 @@ export type Database = {
           created_at?: string
           department?: string | null
           id?: string
+          server_updated_at?: string
           last_used_at?: string
           name: string
           owner_id?: string
@@ -217,6 +225,7 @@ export type Database = {
           created_at?: string
           department?: string | null
           id?: string
+          server_updated_at?: string
           last_used_at?: string
           name?: string
           owner_id?: string
@@ -274,6 +283,7 @@ export type Database = {
           crossing_id: string
           department: string | null
           id: string
+          server_updated_at: string
           name: string
           seat_number: number
           updated_at: string
@@ -288,6 +298,7 @@ export type Database = {
           crossing_id: string
           department?: string | null
           id?: string
+          server_updated_at?: string
           name: string
           seat_number: number
           updated_at?: string
@@ -302,6 +313,7 @@ export type Database = {
           crossing_id?: string
           department?: string | null
           id?: string
+          server_updated_at?: string
           name?: string
           seat_number?: number
           updated_at?: string
