@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { runSync } from "@/lib/sync";
+import { warmOfflineCache } from "@/lib/offline-warmup";
 
 const RETRY_INTERVAL_MS = 60_000;
 
@@ -15,6 +16,7 @@ export function SyncEngine({ userId }: { userId: string }) {
     }
 
     trigger();
+    void warmOfflineCache(userId);
 
     function handleVisibility() {
       if (document.visibilityState === "visible") trigger();

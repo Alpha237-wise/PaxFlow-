@@ -62,7 +62,12 @@ export function HomeHeader({ userId, userEmail }: { userId: string; userEmail: s
             Admin
           </Link>
         )}
-        <form action={signOut}>
+        {/* The cached page shells carry this account's identity: drop them on
+            sign-out so the next person on this device never gets them. */}
+        <form
+          action={signOut}
+          onSubmit={() => navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_SHELLS" })}
+        >
           <button
             type="submit"
             className="rounded-md border border-zinc-300 px-3 py-1.5 text-xs text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
