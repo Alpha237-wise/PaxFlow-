@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { requestPasswordReset, signIn, signUp } from "./actions";
+import { BetaBadge } from "../beta-badge";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -27,7 +28,8 @@ export function LoginForm() {
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
           <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-            PaxFlow
+            PaxFlow{" "}
+            <BetaBadge />
           </h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{heading}</p>
         </div>

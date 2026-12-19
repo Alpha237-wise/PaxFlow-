@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Dark styles follow a `dark` class on <html> (set from the user's own Profile
+   setting, see src/lib/theme.ts) instead of the operating system's preference:
+   light is the default for everyone until they choose otherwise. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -12,11 +17,10 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  color-scheme: dark;
 }
 
 body {

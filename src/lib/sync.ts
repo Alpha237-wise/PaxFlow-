@@ -19,7 +19,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "./supabase/client";
 import { getDb } from "./db";
 import { toLocalVessel, toLocalProfile, type LocalProfile } from "./db/schema";
-import type { ManifestInk } from "./manifest-ink";
+import { DEFAULT_MANIFEST_INK, type ManifestInk } from "./manifest-ink";
+import type { Theme } from "./theme";
 import { pullManifestTemplate } from "./manifest-template";
 import type { Database } from "./supabase/database.types";
 import {
@@ -267,7 +268,7 @@ export async function pullProfile(userId: string): Promise<void> {
   try {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, role, manifest_ink")
+      .select("id, full_name, role, manifest_ink, theme")
       .eq("id", userId)
       .single();
     if (error || !data) return;
@@ -279,6 +280,11 @@ export async function pullProfile(userId: string): Promise<void> {
     if (local?.manifest_ink_pending) {
       row.manifest_ink = local.manifest_ink;
       row.manifest_ink_pending = true;
+    }
+    // Same for the interface theme.
+    if (local?.theme_pending) {
+      row.theme = local.theme;
+      row.theme_pending = true;
     }
     await db.profiles.put(row);
   } catch {
@@ -307,6 +313,47 @@ export async function setManifestInk(
       manifest_ink: ink,
       manifest_ink_pending: true,
     });
+  }
+}
+
+// Interface theme (2026-12-19): identical pattern to the writing colour above —
+// written locally first (it applies at once, offline or not), pushed to
+// profiles.theme in the background while theme_pending is set.
+export async function setTheme(
+  userId: string,
+  theme: Theme,
+  fallback?: { full_name: string | null; role: LocalProfile["role"] },
+): Promise<void> {
+  const db = getDb();
+  const local = await db.profiles.get(userId);
+  if (local) {
+    await db.profiles.update(userId, { theme, theme_pending: true });
+  } else {
+    await db.profiles.put({
+      id: userId,
+      full_name: fallback?.full_name ?? null,
+      role: fallback?.role ?? "user",
+      manifest_ink: DEFAULT_MANIFEST_INK,
+      theme,
+      theme_pending: true,
+    });
+  }
+}
+
+export async function pushProfileTheme(userId: string): Promise<void> {
+  const db = getDb();
+  const local = await db.profiles.get(userId);
+  if (!local?.theme_pending) return;
+  const sent = local.theme;
+  try {
+    const { error } = await createClient().from("profiles").update({ theme: sent }).eq("id", userId);
+    if (error) return; // stays pending, retried next cycle
+    const now = await db.profiles.get(userId);
+    if (now && now.theme === sent) {
+      await db.profiles.update(userId, { theme_pending: false });
+    }
+  } catch {
+    // Network unreachable — stays pending.
   }
 }
 
@@ -599,6 +646,33 @@ export async function clearMyHistory(userId: string): Promise<void> {
   void processPendingDeletes();
 }
 
+// After the account itself has been deleted on the server (Profile -> "Delete my
+// account"): remove everything this device still holds that belonged to it —
+// crossings, passengers, memory, cached profile, sync cursors, and any queued
+// deletes for those rows. Local only: the server side is already gone, so
+// nothing is queued. Other accounts that used the same device are untouched
+// (every table is filtered by owner), and the shared reference data (vessels,
+// manifest forms) stays.
+export async function wipeLocalAccountData(userId: string): Promise<void> {
+  const db = getDb();
+  await db.transaction(
+    "rw",
+    [db.crossings, db.passengers, db.known_people, db.known_crew, db.profiles, db.sync_cursors, db.pending_deletes],
+    async () => {
+      const crossingIds = (await db.crossings.where("created_by").equals(userId).primaryKeys()) as string[];
+      const peopleIds = (await db.known_people.where("owner_id").equals(userId).primaryKeys()) as string[];
+      const crewIds = (await db.known_crew.where("owner_id").equals(userId).primaryKeys()) as string[];
+      for (const id of crossingIds) await db.passengers.where("crossing_id").equals(id).delete();
+      await db.crossings.where("created_by").equals(userId).delete();
+      await db.known_people.where("owner_id").equals(userId).delete();
+      await db.known_crew.where("owner_id").equals(userId).delete();
+      await db.profiles.delete(userId);
+      await db.sync_cursors.where("id").startsWith(`${userId}:`).delete();
+      await db.pending_deletes.bulkDelete([...crossingIds, ...peopleIds, ...crewIds]);
+    },
+  );
+}
+
 // Full reset (§4.7): everything "Vider mon historique" does, plus wipes
 // the memory (known_people/known_crew) too. The two stay implemented as
 // separate functions on purpose — this one is strictly a superset, never
@@ -686,6 +760,7 @@ export async function runSync(userId: string): Promise<void> {
   await runStep("pushCrossings", pushCrossings);
   await runStep("pushPassengers", pushPassengers);
   await runStep("pushProfileInk", () => pushProfileInk(userId));
+  await runStep("pushProfileTheme", () => pushProfileTheme(userId));
   await runStep("pushKnownPeople", pushKnownPeople);
   await runStep("pushKnownCrew", pushKnownCrew);
 

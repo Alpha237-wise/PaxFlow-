@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
     "test:audit": "node --env-file=.env.local scripts/debug-audit-triggers.mjs",
-    "test:isolation": "node --env-file=.env.local scripts/test-data-isolation.mjs"
+    "test:isolation": "node --env-file=.env.local scripts/test-data-isolation.mjs",
+    "test:account-deletion": "node --env-file=.env.local scripts/test-account-deletion.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

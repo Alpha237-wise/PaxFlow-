@@ -7,6 +7,8 @@ import type { SeatLayoutRef } from "@/lib/seat-layouts";
 import { compareVesselNames } from "@/lib/vessel-order";
 import { updateUserRole, updateVesselStatus } from "./actions";
 import { ManifestTemplateUpload } from "./manifest-template-upload";
+import { DeleteUserButton } from "./delete-user-button";
+import { expectedTargetConfirmation } from "@/lib/account-deletion-shared";
 
 export default async function SuperAdminPage() {
   const supabase = await createClient();
@@ -112,8 +114,9 @@ export default async function SuperAdminPage() {
             {(profiles ?? []).map((p) => (
               <li
                 key={p.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
+                className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
               >
+               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-50">
                     {p.full_name || "—"}
@@ -140,6 +143,20 @@ export default async function SuperAdminPage() {
                     Save
                   </button>
                 </form>
+               </div>
+               {p.id === user.id ? (
+                 <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                   This is you — delete your own account from your Profile.
+                 </p>
+               ) : (
+                 <div className="mt-2 flex justify-end">
+                   <DeleteUserButton
+                     targetId={p.id}
+                     confirmLabel={expectedTargetConfirmation(p.full_name, emailById.get(p.id) ?? null)}
+                     email={emailById.get(p.id) ?? "—"}
+                   />
+                 </div>
+               )}
               </li>
             ))}
           </ul>

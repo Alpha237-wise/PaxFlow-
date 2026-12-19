@@ -66,7 +66,7 @@ async function cleanup(idA) {
   // triggered an audit_log row) unless that's cleared first — confirmed by
   // an actual leftover test-data-isolation.mjs left behind, 2026-09-10.
   for (const id of createdUserIds) {
-    await admin.from("audit_log").delete().eq("actor_id", id);
+    // audit_log is left alone: actor_id is ON DELETE SET NULL since 20261219100000.
     const { error } = await admin.auth.admin.deleteUser(id);
     if (error) console.error(`Failed to delete test user ${id}:`, error.message);
   }

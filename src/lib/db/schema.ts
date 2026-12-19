@@ -3,6 +3,7 @@
 // names — so the sync layer (§21 step 13) can read/write rows without a
 // translation layer that could silently drift out of sync.
 
+import { DEFAULT_THEME, isTheme, type Theme } from "../theme";
 import {
   DEFAULT_MANIFEST_INK,
   isManifestInk,
@@ -38,6 +39,11 @@ export interface LocalProfile {
   role: "user" | "admin" | "super_admin";
   manifest_ink: ManifestInk;
   manifest_ink_pending?: boolean;
+  // Interface theme (2026-12-19): same local-first, push-in-the-background
+  // handling as manifest_ink. Never applied to the manifest or the WhatsApp text.
+  // Optional: rows cached before this existed have none until their next pull.
+  theme?: Theme;
+  theme_pending?: boolean;
 }
 
 // Same narrowing need as toLocalVessel — Supabase's generated type for
@@ -47,10 +53,12 @@ export function toLocalProfile(row: {
   full_name: string | null;
   role: string;
   manifest_ink?: string | null;
+  theme?: string | null;
 }): LocalProfile {
   return {
     ...row,
     manifest_ink: isManifestInk(row.manifest_ink) ? row.manifest_ink : DEFAULT_MANIFEST_INK,
+    theme: isTheme(row.theme) ? row.theme : DEFAULT_THEME,
   } as LocalProfile;
 }
 

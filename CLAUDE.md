@@ -36,6 +36,10 @@ Prototype personnel : PWA offline-first pour un AB (Able Seaman) qui saisit les 
 - `known_people`/`known_crew` (mémoire intelligente) : **jamais purgés automatiquement**, strictement privés par utilisateur (`owner_id`), persistent indéfiniment sauf réinitialisation manuelle explicite par l'utilisateur.
 - **Trois actions de suppression manuelle distinctes (implémentées 2026-08-20, ne jamais les fusionner)** : suppression d'une traversée individuelle (Historique) ; "Clear my history" (Profil, crossings+passengers uniquement) ; "Full reset" (Profil, + known_people/known_crew, confirmation "DELETE"). Toute suppression passe par `src/lib/sync.ts` (`deleteCrossing`/`clearMyHistory`/`resetAllMyData`) qui gère la table locale `pending_deletes` — ne jamais supprimer directement via Dexie sans passer par ces fonctions, sinon la ligne peut "ressusciter" au prochain pull si la suppression distante n'a pas encore eu lieu.
 
+**Suppression de compte (2026-12-19, §4.8 du cahier des charges)** : jamais par suppression directe de lignes — toujours par la fonction SQL `delete_account(cible, auteur)` (une transaction : audit d'abord, puis traversées/passagers/mémoire, puis le compte), appelée par le serveur uniquement (`src/lib/account-deletion.ts`, service role). `audit_log.actor_id` est `ON DELETE SET NULL` : l'audit est conservé, jamais supprimé en cascade. Même pour les comptes de test : **ne jamais supprimer de lignes d'`audit_log`** (y compris sans auteur), supprimer le compte par `delete_account`. Le dernier Super Admin ne peut pas être supprimé (règle dans la fonction SQL).
+
+**Thème et badge** : thème clair par défaut, sombre au choix de l'utilisateur (`profiles.theme`) ; ne doit **jamais** affecter le manifeste ni le texte WhatsApp (couleurs en ligne sur fond blanc dans `manifest-view.tsx` — ne pas y introduire de variantes `dark:`). Badge « BETA » : visuel uniquement.
+
 **Sécurité** :
 - RLS Postgres sur toutes les tables utilisateur, jamais de sécurité reposant sur le masquage UI seul (§13).
 - `SUPABASE_SERVICE_ROLE_KEY` jamais exposée côté client (server-only, voir `src/lib/supabase/admin.ts`).

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { runSync } from "@/lib/sync";
 import { warmOfflineCache } from "@/lib/offline-warmup";
+import { ThemeApplier } from "./theme-applier";
 
 const RETRY_INTERVAL_MS = 60_000;
 
@@ -34,5 +35,5 @@ export function SyncEngine({ userId }: { userId: string }) {
     };
   }, [userId]);
 
-  return null;
+  return <ThemeApplier userId={userId} />;
 }

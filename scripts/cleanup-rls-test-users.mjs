@@ -32,7 +32,8 @@ if (ids.length > 0) {
   // otherwise make deleteUser() below fail outright, leaving it behind for
   // yet another run of this script to find (confirmed by an actual
   // leftover test-data-isolation.mjs left, 2026-09-10).
-  await admin.from("audit_log").delete().in("actor_id", ids);
+  // (audit_log is deliberately NOT touched: since 20261219100000 its actor_id is
+  // ON DELETE SET NULL, so deleting the accounts below keeps the trail.)
 }
 
 for (const user of toDelete) {

@@ -150,6 +150,13 @@ En complément de la purge automatique à 14 jours (§15.1, qui ne concerne que 
 
 ---
 
+### 4.8 Suppression de compte (2026-12-19)
+- **Un utilisateur peut supprimer son propre compte** (Profil → « Delete my account »). **Un Super Admin peut supprimer le compte d'un autre utilisateur** (écran Super Admin, ligne de l'utilisateur). Les deux exigent une **connexion réseau** (action grisée hors-ligne) et une **confirmation renforcée saisie** : le mot `SUPPRIMER` pour sa propre suppression ; **le nom du compte visé** (ou son e-mail s'il n'a pas de nom) pour supprimer celui d'un autre — afin qu'un clic sur la mauvaise ligne ne puisse pas être confirmé par réflexe. Les deux vérifications sont **refaites côté serveur** ; l'identité de l'appelant vient de la session vérifiée, jamais d'un identifiant envoyé par le navigateur.
+- **Portée** : le compte d'authentification, le profil, **toutes** les traversées (et leurs passagers) et la mémoire intelligente (`known_people`/`known_crew`). Irréversible. Sur l'appareil, les données locales du compte sont effacées aussi (les autres comptes du même appareil et les données de référence ne sont pas touchés).
+- **Audit conservé, auteur détaché** : `audit_log.actor_id` est désormais `ON DELETE SET NULL` (jamais une suppression en cascade de l'audit) ; de même `manifest_template.uploaded_by`. **Une seule entrée `account.delete`** est écrite **avant** la suppression (fonction SQL `delete_account`, une seule transaction : tout ou rien) avec l'identifiant du compte, son rôle, `self` (auto-suppression ou non) et les compteurs — **aucun nom ni e-mail** (supprimer un compte, c'est aussi ne pas conserver l'identité de son titulaire). Pour une suppression par un Super Admin, `actor_id` est le Super Admin qui l'a faite. Les triggers d'audit par ligne (`data.delete`) restent silencieux pendant une suppression de compte (un seul résumé au lieu d'une ligne par traversée/personne).
+- **Dernier Super Admin** : un Super Admin ne peut pas être supprimé (par lui-même ou un autre) s'il est le dernier ; message explicite. La règle est dans la fonction SQL (verrou sur les Super Admins : deux suppressions simultanées ne peuvent pas laisser l'application sans Super Admin), pas seulement à l'écran.
+- La fonction `delete_account` n'est exécutable que par le service (`service_role`) ; contrôle : `npm run test:account-deletion`.
+
 ## 5. Sièges et flotte — modèle détaillé
 
 **Confirmé (2026-08-20) à partir des photos réelles du manifeste papier** (`docs/reference/seat-plan-blank-manifest.jpg` et `seat-plan-filled-example.jpg`) — remplace la description approximative de la v1.0/v1.2, qui était basée sur une explication textuelle avant réception des photos.
@@ -369,6 +376,10 @@ Connexion
 
 ---
 
+### 11.1 Badge BETA et thème clair/sombre (2026-12-19)
+- **Badge « PaxFlow BETA »** à côté du titre (écrans de connexion et d'accueil) : purement visuel, aucun effet fonctionnel, **jamais** sur le manifeste ni le résumé WhatsApp.
+- **Thème** (Profil → « Appearance ») : **clair par défaut** pour tout le monde (même si le système de l'appareil est en sombre), sombre sur choix, **par utilisateur** (colonne `profiles.theme`, écrit en local d'abord puis envoyé en arrière-plan, comme la couleur d'écriture §9.7 — il suit l'utilisateur d'un appareil à l'autre). Il ne restyle que les écrans de l'application : **le manifeste (feuille blanche, couleurs en ligne) et le texte du résumé WhatsApp sont strictement identiques dans les deux thèmes** (vérifié : image du manifeste identique octet pour octet). À la déconnexion, le thème revient au clair pour que la personne suivante sur l'appareil ne l'hérite pas.
+
 ## 12. Modèle de données proposé (Supabase / PostgreSQL)
 
 ```sql
@@ -501,6 +512,8 @@ Notes :
 Cette table n'est pas exposée en écriture directe côté client : elle est alimentée par des triggers Postgres ou par la couche serveur, jamais par une simple requête frontend, pour éviter toute falsification.
 
 ---
+
+- **Suppression de compte (2026-12-19, §4.8)** : événement `account.delete` (cible = identifiant du compte, métadonnées = rôle, `self`, compteurs, sans donnée personnelle). Les entrées écrites par un compte supprimé sont **conservées** avec `actor_id = NULL`. **Les nettoyages de comptes de test ne suppriment jamais de lignes d'`audit_log`** (ni avec auteur ni sans auteur) : depuis cette règle, la clé étrangère ne les bloque plus ; on supprime un compte de test par `delete_account`.
 
 ## 15. Confidentialité et sécurité
 

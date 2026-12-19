@@ -335,6 +335,7 @@ export type Database = {
           id: string
           manifest_ink: string
           role: string
+          theme: string
           updated_at: string
         }
         Insert: {
@@ -343,6 +344,7 @@ export type Database = {
           id: string
           manifest_ink?: string
           role?: string
+          theme?: string
           updated_at?: string
         }
         Update: {
@@ -351,6 +353,7 @@ export type Database = {
           id?: string
           manifest_ink?: string
           role?: string
+          theme?: string
           updated_at?: string
         }
         Relationships: []
@@ -390,6 +393,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_account: {
+        Args: { p_actor: string; p_target: string }
+        Returns: Json
+      }
       current_role: { Args: never; Returns: string }
       purge_expired_crossings: { Args: never; Returns: undefined }
     }

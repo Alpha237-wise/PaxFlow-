@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getDb } from "@/lib/db";
 import { signOut } from "./login/actions";
+import { BetaBadge } from "./beta-badge";
+import { resetTheme } from "@/lib/theme";
 
 // Reads the signed-in user's own name/role from the local cache
 // (populated by sync.ts's pullProfile, same pattern as VesselChooser reads
@@ -27,7 +29,8 @@ export function HomeHeader({ userId, userEmail }: { userId: string; userEmail: s
     <div className="flex w-full max-w-sm items-center justify-between">
       <div>
         <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-          PaxFlow
+          PaxFlow{" "}
+          <BetaBadge />
         </h1>
         <p className="text-xs text-zinc-600 dark:text-zinc-400">
           {displayName} ({role})
@@ -66,7 +69,10 @@ export function HomeHeader({ userId, userEmail }: { userId: string; userEmail: s
             sign-out so the next person on this device never gets them. */}
         <form
           action={signOut}
-          onSubmit={() => navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_SHELLS" })}
+          onSubmit={() => {
+            navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_SHELLS" });
+            resetTheme(); // the next person to sign in starts from the default theme
+          }}
         >
           <button
             type="submit"
