@@ -38,6 +38,8 @@ Prototype personnel : PWA offline-first pour un AB (Able Seaman) qui saisit les 
 
 **Suppression de compte (2026-12-19, §4.8 du cahier des charges)** : jamais par suppression directe de lignes — toujours par la fonction SQL `delete_account(cible, auteur)` (une transaction : audit d'abord, puis traversées/passagers/mémoire, puis le compte), appelée par le serveur uniquement (`src/lib/account-deletion.ts`, service role). `audit_log.actor_id` est `ON DELETE SET NULL` : l'audit est conservé, jamais supprimé en cascade. Même pour les comptes de test : **ne jamais supprimer de lignes d'`audit_log`** (y compris sans auteur), supprimer le compte par `delete_account`. Le dernier Super Admin ne peut pas être supprimé (règle dans la fonction SQL).
 
+**Réinitialisation de mot de passe par un Super Admin (2026-12-20, §4.9)** : action serveur `resetUserPassword` (`src/app/super-admin/actions.ts`) — mot de passe provisoire affiché une seule fois, jamais stocké ni journalisé ; marqueur « changement obligatoire » dans **`app_metadata`** (jamais dans une colonne éditable par l'utilisateur), appliqué par `src/proxy.ts`. Ne jamais mettre ce marqueur dans `user_metadata` ou une colonne de `profiles` (l'utilisateur pourrait l'effacer lui-même). Ne jamais écrire le mot de passe provisoire dans `audit_log`, les logs ou un message d'erreur.
+
 **Thème et badge** : thème clair par défaut, sombre au choix de l'utilisateur (`profiles.theme`) ; ne doit **jamais** affecter le manifeste ni le texte WhatsApp (couleurs en ligne sur fond blanc dans `manifest-view.tsx` — ne pas y introduire de variantes `dark:`). Badge « BETA » : visuel uniquement.
 
 **Sécurité** :

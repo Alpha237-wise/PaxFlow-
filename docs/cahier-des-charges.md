@@ -157,6 +157,15 @@ En complément de la purge automatique à 14 jours (§15.1, qui ne concerne que 
 - **Dernier Super Admin** : un Super Admin ne peut pas être supprimé (par lui-même ou un autre) s'il est le dernier ; message explicite. La règle est dans la fonction SQL (verrou sur les Super Admins : deux suppressions simultanées ne peuvent pas laisser l'application sans Super Admin), pas seulement à l'écran.
 - La fonction `delete_account` n'est exécutable que par le service (`service_role`) ; contrôle : `npm run test:account-deletion`.
 
+### 4.9 Réinitialisation du mot de passe par un Super Admin (2026-12-20)
+Sans dépendre de l'e-mail (tant qu'aucun domaine n'est vérifié sur Resend, seule l'adresse du compte Resend peut recevoir des e-mails — ni l'inscription ni « Mot de passe oublié » ne fonctionnent pour les collègues). Écran Super Admin, ligne de l'utilisateur → « Reset password ».
+- **Qui / sur qui** : réservé aux Super Admins, sur un compte **autre que le leur** et **qui n'est pas un Super Admin** (sinon un Super Admin pourrait prendre le contrôle d'un autre). Rôle et identité **revérifiés côté serveur** (action serveur, `service_role` jamais côté client). Nécessite une connexion (bouton grisé hors-ligne).
+- **Confirmation renforcée** : taper le nom du compte visé (ou son e-mail s'il n'a pas de nom), recalculé côté serveur.
+- **Mot de passe provisoire** : généré par le serveur (16 caractères, sans caractères ambigus), **affiché une seule fois** au Super Admin, **jamais stocké** ni choisi par lui ; fermer le panneau le rend irrécupérable (on réinitialise à nouveau si besoin).
+- **Toutes les sessions ouvertes du compte visé sont coupées** (comportement vérifié de l'API admin : changer le mot de passe invalide les jetons de rafraîchissement).
+- **Changement obligatoire** : le compte est marqué `must_change_password` dans **`app_metadata`** (écrivable par le seul service, donc infalsifiable par l'utilisateur — pas une colonne de profil). `proxy.ts` (qui vérifie déjà l'utilisateur à chaque requête, donc sans appel supplémentaire) redirige toute page vers `/auth/reset-password` tant que le marqueur est actif ; seuls restent accessibles cet écran, la connexion/déconnexion, `/auth/*` et les fichiers statiques. La connexion redirige directement vers cet écran. L'écran n'offre aucun retour : choisir un mot de passe (différent du provisoire) ou se déconnecter. Une fois le sien choisi, le serveur lève le marqueur puis déconnecte ; l'AB se reconnecte normalement. En cas d'échec de la levée du marqueur, l'obligation subsiste (jamais l'inverse). Hors-ligne, un appareil déjà connecté peut continuer jusqu'à l'expiration de son jeton local (≤ 1 h), puis doit se reconnecter en ligne.
+- **Audit** : `password.reset` (acteur = le Super Admin, cible = le compte, métadonnées = rôle de la cible seulement — **jamais** le mot de passe, ni nom ni e-mail), écrit **avant** l'opération ; si l'écriture échoue, rien n'est fait ; si l'opération échoue après, `password.reset_failed` est ajouté et aucun mot de passe n'est renvoyé.
+
 ## 5. Sièges et flotte — modèle détaillé
 
 **Confirmé (2026-08-20) à partir des photos réelles du manifeste papier** (`docs/reference/seat-plan-blank-manifest.jpg` et `seat-plan-filled-example.jpg`) — remplace la description approximative de la v1.0/v1.2, qui était basée sur une explication textuelle avant réception des photos.
@@ -514,6 +523,8 @@ Cette table n'est pas exposée en écriture directe côté client : elle est ali
 ---
 
 - **Suppression de compte (2026-12-19, §4.8)** : événement `account.delete` (cible = identifiant du compte, métadonnées = rôle, `self`, compteurs, sans donnée personnelle). Les entrées écrites par un compte supprimé sont **conservées** avec `actor_id = NULL`. **Les nettoyages de comptes de test ne suppriment jamais de lignes d'`audit_log`** (ni avec auteur ni sans auteur) : depuis cette règle, la clé étrangère ne les bloque plus ; on supprime un compte de test par `delete_account`.
+
+- **Réinitialisation de mot de passe par un Super Admin (2026-12-20, §4.9)** : `password.reset` (acteur = le Super Admin, cible = le compte, métadonnées = rôle de la cible uniquement ; **jamais** le mot de passe) et, si l'opération échoue après l'écriture, `password.reset_failed`.
 
 ## 15. Confidentialité et sécurité
 

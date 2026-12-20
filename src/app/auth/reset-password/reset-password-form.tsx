@@ -1,8 +1,12 @@
 "use client";
 
 import { updatePassword } from "./actions";
+import { signOut } from "../../login/actions";
 
-export function ResetPasswordForm({ error }: { error: string | null }) {
+// `forced`: a Super Admin reset this account's password and gave its owner a
+// temporary one. There is nothing to cancel back to — the only ways out are
+// choosing a new password or signing out.
+export function ResetPasswordForm({ error, forced = false }: { error: string | null; forced?: boolean }) {
   return (
     <div className="w-full max-w-sm space-y-6">
       <div className="text-center">
@@ -13,6 +17,16 @@ export function ResetPasswordForm({ error }: { error: string | null }) {
           Set a new password
         </p>
       </div>
+
+      {forced && (
+        <p
+          role="status"
+          className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+        >
+          An administrator reset your password and gave you a temporary one. Choose your own
+          password now to continue — it must be different from the temporary one.
+        </p>
+      )}
 
       {error && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
@@ -45,6 +59,14 @@ export function ResetPasswordForm({ error }: { error: string | null }) {
           Update password
         </button>
       </form>
+
+      {forced && (
+        <form action={signOut}>
+          <button type="submit" className="w-full text-center text-sm text-zinc-600 underline dark:text-zinc-400">
+            Sign out
+          </button>
+        </form>
+      )}
     </div>
   );
 }

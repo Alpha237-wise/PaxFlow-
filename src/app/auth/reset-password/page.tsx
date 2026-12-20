@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { mustChangePassword } from "@/lib/forced-password-change";
 import { ResetPasswordForm } from "./reset-password-form";
 
 export default async function ResetPasswordPage({
@@ -22,7 +23,7 @@ export default async function ResetPasswordPage({
 
   return (
     <div className="flex flex-1 items-center justify-center bg-zinc-50 px-6 dark:bg-black">
-      <ResetPasswordForm error={error ?? null} />
+      <ResetPasswordForm error={error ?? null} forced={mustChangePassword(user)} />
     </div>
   );
 }

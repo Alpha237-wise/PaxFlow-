@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { FORCED_CHANGE_SCREEN, mustChangePassword } from "@/lib/forced-password-change";
 
 function originFromHeaders(hdrs: Awaited<ReturnType<typeof headers>>) {
   return hdrs.get("origin") ?? `https://${hdrs.get("host")}`;
@@ -13,10 +14,18 @@ export async function signIn(formData: FormData) {
   const password = String(formData.get("password") ?? "");
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     redirect(`/login?error=${encodeURIComponent(error.message)}`);
+  }
+
+  // A Super Admin reset this account's password: go straight to the new-password
+  // screen, with its own address (proxy.ts would redirect "/" there anyway, but the
+  // address bar would then still say "/" and a form sent from there would be
+  // blocked).
+  if (mustChangePassword(data.user)) {
+    redirect(FORCED_CHANGE_SCREEN);
   }
 
   redirect("/");

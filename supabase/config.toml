@@ -233,15 +233,11 @@ otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
-# Use a production-ready SMTP server
-# [auth.email.smtp]
-# enabled = true
-# host = "smtp.sendgrid.net"
-# port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# SMTP is configured on the hosted project itself (Resend, smtp.resend.com:465,
+# sender onboarding@resend.dev until a domain is verified) — not in this file: the
+# password is a secret, and `supabase config push` from here only ever touches the
+# properties declared in it. The unused SendGrid example that `supabase init`
+# generates here was removed on purpose.
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

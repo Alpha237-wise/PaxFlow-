@@ -8,6 +8,7 @@ import { compareVesselNames } from "@/lib/vessel-order";
 import { updateUserRole, updateVesselStatus } from "./actions";
 import { ManifestTemplateUpload } from "./manifest-template-upload";
 import { DeleteUserButton } from "./delete-user-button";
+import { ResetPasswordButton } from "./reset-password-button";
 import { expectedTargetConfirmation } from "@/lib/account-deletion-shared";
 
 export default async function SuperAdminPage() {
@@ -149,7 +150,15 @@ export default async function SuperAdminPage() {
                    This is you — delete your own account from your Profile.
                  </p>
                ) : (
-                 <div className="mt-2 flex justify-end">
+                 <div className="mt-2 flex flex-wrap justify-end gap-2">
+                   {/* A Super Admin's password can't be reset from here (the server refuses it too). */}
+                   {p.role !== "super_admin" && (
+                     <ResetPasswordButton
+                       targetId={p.id}
+                       confirmLabel={expectedTargetConfirmation(p.full_name, emailById.get(p.id) ?? null)}
+                       email={emailById.get(p.id) ?? "—"}
+                     />
+                   )}
                    <DeleteUserButton
                      targetId={p.id}
                      confirmLabel={expectedTargetConfirmation(p.full_name, emailById.get(p.id) ?? null)}
