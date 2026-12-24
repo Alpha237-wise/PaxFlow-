@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getDb } from "@/lib/db";
 import type { LocalKnownPerson } from "@/lib/db/schema";
 import {
+  findDepartmentChange,
   findMatriculeConflict,
   hasHomonyms,
   rememberPerson,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/classification";
 import { KnownPersonStrip } from "./known-person-strip";
 import { MatriculeConflictNotice } from "./matricule-conflict-notice";
+import { DepartmentChangeNotice } from "./department-change-notice";
 
 const EMPTY_FORM = {
   name: "",
@@ -55,6 +57,13 @@ export function PassengerSheet({
   const nameInputRef = useRef<HTMLInputElement>(null);
   // The remembered person a save would rename (same matricule, other name).
   const [conflict, setConflict] = useState<LocalKnownPerson | null>(null);
+  // The remembered person whose DEPARTMENT a save would change (same matricule
+  // and name, another department) — asked once, at Save, never while typing.
+  const [deptChange, setDeptChange] = useState<LocalKnownPerson | null>(null);
+  // The department the AB just declined to record in memory: saving the passenger
+  // with exactly that value goes through without asking again and leaves the
+  // remembered department alone. Editing the field to anything else clears it.
+  const [declinedDepartment, setDeclinedDepartment] = useState<string | null>(null);
   // Set once the AB cancels the homonym strip: this seat's sheet stays in
   // 100% manual entry (no name/matricule suggestions at all) until closed.
   const [manualMode, setManualMode] = useState(false);
@@ -125,6 +134,8 @@ export function PassengerSheet({
 
   function selectSuggestion(person: LocalKnownPerson) {
     setConflict(null);
+    setDeptChange(null);
+    setDeclinedDepartment(null);
     setForm({
       name: person.name,
       companyIdNumber: person.company_id_number ?? "",
@@ -140,6 +151,8 @@ export function PassengerSheet({
   // the TM/CC classification is computed from whatever gets typed, as usual.
   function cancelSuggestions() {
     setConflict(null);
+    setDeptChange(null);
+    setDeclinedDepartment(null);
     setForm(EMPTY_FORM);
     setManualOverride(null);
     setManualMode(true);
@@ -150,6 +163,8 @@ export function PassengerSheet({
 
   function setName(value: string) {
     setConflict(null); // a pending warning is stale once the form changes
+    setDeptChange(null);
+    setDeclinedDepartment(null);
     setForm((f) => ({ ...f, name: value }));
     setNameTouched(true);
     setShowSuggestions(true);
@@ -167,9 +182,15 @@ export function PassengerSheet({
 
   function setCompanyIdNumber(value: string) {
     setConflict(null);
+    setDeptChange(null);
+    setDeclinedDepartment(null);
     setForm((f) => ({ ...f, companyIdNumber: value }));
   }
   function setDepartment(value: string) {
+    setDeptChange(null);
+    // Only the exact value that was declined stays "declined"; any other edit
+    // (including going back to the remembered department) starts afresh.
+    setDeclinedDepartment((d) => (d !== null && d === value.trim().toLowerCase() ? d : null));
     setForm((f) => ({ ...f, department: value }));
   }
   function setCompanyName(value: string) {
@@ -196,6 +217,19 @@ export function PassengerSheet({
       setSaving(false);
       return;
     }
+
+    // Same person, same matricule, another department (a transfer): ask once —
+    // unless the AB already declined exactly this value a moment ago.
+    const moved = await findDepartmentChange(userId, companyIdNumber, name, department);
+    if (moved) {
+      if (declinedDepartment !== null && declinedDepartment === department.trim().toLowerCase()) {
+        await persist({ keepRememberedDepartment: true });
+        return;
+      }
+      setDeptChange(moved);
+      setSaving(false);
+      return;
+    }
     await persist();
   }
 
@@ -204,7 +238,15 @@ export function PassengerSheet({
     document.getElementById("companyIdNumber")?.focus();
   }
 
-  async function persist() {
+  // "Annuler" on the department question: the remembered department stays, the
+  // form stays as typed (fix it by hand, or save it as is for this passenger only).
+  function declineDepartmentChange() {
+    setDeclinedDepartment(department.trim().toLowerCase());
+    setDeptChange(null);
+    document.getElementById("department")?.focus();
+  }
+
+  async function persist(options: { keepRememberedDepartment?: boolean } = {}) {
     setSaving(true);
     const now = new Date().toISOString();
     await getDb().passengers.put({
@@ -224,12 +266,16 @@ export function PassengerSheet({
       sync_error: null,
     });
 
-    await rememberPerson(userId, {
-      name: name.trim(),
-      companyIdNumber: companyIdNumber.trim() || null,
-      department: department.trim() || null,
-      companyName: companyName.trim() || null,
-    });
+    await rememberPerson(
+      userId,
+      {
+        name: name.trim(),
+        companyIdNumber: companyIdNumber.trim() || null,
+        department: department.trim() || null,
+        companyName: companyName.trim() || null,
+      },
+      options,
+    );
 
     onClose();
   }
@@ -480,12 +526,22 @@ export function PassengerSheet({
             <MatriculeConflictNotice
               oldName={conflict.name}
               newName={name.trim()}
-              onConfirm={persist}
+              onConfirm={() => void persist()}
               onCancel={cancelReplace}
             />
           )}
 
-          <div className={`flex gap-2 pt-2 ${conflict ? "hidden" : ""}`}>
+          {deptChange && (
+            <DepartmentChangeNotice
+              name={deptChange.name}
+              oldDepartment={deptChange.department ?? ""}
+              newDepartment={department.trim()}
+              onConfirm={() => void persist()}
+              onCancel={declineDepartmentChange}
+            />
+          )}
+
+          <div className={`flex gap-2 pt-2 ${conflict || deptChange ? "hidden" : ""}`}>
             {existing && (
               <button
                 type="button"

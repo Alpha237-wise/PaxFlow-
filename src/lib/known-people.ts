@@ -81,6 +81,45 @@ export async function findMatriculeConflict(
   return existing.name.trim().toLowerCase() === newName ? null : existing;
 }
 
+// Case/padding-insensitive comparison key used for names, companies and
+// departments: "ENG", " eng " and "Eng" are the same thing here.
+const norm = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+
+// The remembered person whose DEPARTMENT saving this passenger would change, or
+// null when there is nothing to ask (§4.5, v1.25). Same matricule AND same name
+// (a different name is findMatriculeConflict's business), but a different
+// department: a transfer or a promotion, which is legitimate — the sheet shows a
+// one-tap confirmation before the memory is updated. Nothing to ask when:
+//  - the new department is blank (leaving it empty is not a different department;
+//    rememberPerson keeps the remembered one in that case), or
+//  - the remembered person has no department yet (nothing is overwritten — the
+//    department is just learned), or
+//  - it is the same department (case/padding aside).
+// Uses the exact same lookup as rememberPerson (owner-scoped, first row with that
+// matricule), so the question is about precisely the row that call would update.
+export async function findDepartmentChange(
+  ownerId: string,
+  companyIdNumber: string | null | undefined,
+  name: string,
+  department: string | null | undefined,
+): Promise<LocalKnownPerson | null> {
+  const id = companyIdNumber?.trim();
+  const newName = norm(name);
+  const newDepartment = norm(department);
+  if (!id || !newName || !newDepartment) return null;
+
+  const existing = await getDb()
+    .known_people.where("owner_id")
+    .equals(ownerId)
+    .filter((p) => p.company_id_number === id)
+    .first();
+  if (!existing || norm(existing.name) !== newName) return null;
+
+  const oldDepartment = norm(existing.department);
+  if (!oldDepartment || oldDepartment === newDepartment) return null;
+  return existing;
+}
+
 // True when at least two of these known people share the same name
 // (case-insensitive, trimmed) — homonyms, TM and/or CC mixed (§4.1: two TMs
 // never share a matricule, but different people routinely share a name).
@@ -100,14 +139,26 @@ export function hasHomonyms(people: Pick<LocalKnownPerson, "name">[]): boolean {
 // never share a matricule (§4.1) — that's the reliable identity for that
 // category. Homonyms (same name, different matricule) must stay as
 // separate known_people rows, or the second one entered would silently
-// overwrite the first's remembered details. Falls back to (owner_id, name)
-// only for the path with no matricule at all (CC, or a Director/Manager/
-// new-joiner TM) — there's no better identifier available there, and that
-// fallback only ever matches other no-matricule rows, so it can't clobber
-// a TM's memory that happens to share a name with a CC/new-joiner.
+// overwrite the first's remembered details.
+//
+// Without a matricule (a Contractor, or a Director/Manager/new-joiner TM) there
+// is no id to go by, so the identity is the name AND the external company:
+// two Contractors who share a name but work for different companies are two
+// people and must stay two entries — before 2026-12-24 the second silently
+// overwrote the first, so the disambiguation strip could never offer both. A TM
+// without a matricule has no company, so for them it is still just the name (a
+// change of department updates their one entry). Case and padding never matter.
+// A no-matricule entry never matches a matriculed one, so it can't clobber a
+// TM's memory that happens to share a name.
+//
+// Department (matricule path only): a blank one never erases the remembered
+// department of the SAME person; and `keepRememberedDepartment` is for a
+// transfer the AB declined to record — everything else is saved, the
+// remembered department is left as it was.
 export async function rememberPerson(
   ownerId: string,
   details: PersonDetails,
+  options: { keepRememberedDepartment?: boolean } = {},
 ): Promise<void> {
   const db = getDb();
   const name = details.name.trim();
@@ -127,16 +178,24 @@ export async function rememberPerson(
         .filter(
           (p) =>
             !p.company_id_number &&
-            p.name.trim().toLowerCase() === name.toLowerCase(),
+            norm(p.name) === norm(name) &&
+            norm(p.company_name) === norm(details.companyName),
         )
         .first();
+
+  // Matricule path: the department to store.
+  const samePerson = !!existing && !!companyIdNumber && norm(existing.name) === norm(name);
+  const department =
+    samePerson && (options.keepRememberedDepartment || !details.department?.trim())
+      ? existing!.department
+      : details.department;
 
   await db.known_people.put({
     id: existing?.id ?? crypto.randomUUID(),
     owner_id: ownerId,
     name,
     company_id_number: companyIdNumber,
-    department: details.department,
+    department,
     company_name: details.companyName,
     last_used_at: now,
     created_at: existing?.created_at ?? now,
